@@ -57,6 +57,8 @@ export interface QuestionPatch {
   explanation?: string
   image?: string | undefined
   explanationImage?: string | undefined
+  imageName?: string | undefined
+  explanationImageName?: string | undefined
 }
 
 interface Actions {
@@ -148,20 +150,23 @@ export const useStore = create<AppState>()(
         let updated = 0
         const base = Date.now()
         parsed.forEach((p, i) => {
-          const { imageName: _a, explanationImageName: _b, ...rest } = p
           const id = questionId(deck!.id, p.text)
           const prev = questions[id]
+          // Si el CSV se reimporta sin sus imágenes, se conservan las que ya tenía
+          const image = p.image ?? prev?.image
+          const explanationImage = p.explanationImage ?? prev?.explanationImage
+          const imgs = {
+            image,
+            explanationImage,
+            // El nombre solo se guarda mientras falte el archivo
+            imageName: image ? undefined : p.imageName,
+            explanationImageName: explanationImage ? undefined : p.explanationImageName,
+          }
           if (prev) {
-            // Si el CSV se reimporta sin sus imágenes, se conservan las que ya tenía
-            questions[id] = {
-              ...prev,
-              ...rest,
-              image: rest.image ?? (p.imageName ? prev.image : undefined),
-              explanationImage: rest.explanationImage ?? (p.explanationImageName ? prev.explanationImage : undefined),
-            }
+            questions[id] = { ...prev, ...p, ...imgs }
             updated++
           } else {
-            questions[id] = { ...rest, id, deckId: deck!.id, createdAt: base + i }
+            questions[id] = { ...p, ...imgs, id, deckId: deck!.id, createdAt: base + i }
             added++
           }
         })

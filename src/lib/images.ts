@@ -7,28 +7,43 @@ const imgStore = createStore('medsimulator-images', 'img')
 const MAX_SIDE = 1400
 const QUALITY = 0.82
 
-/** Reduce y comprime una imagen para que la app siga ligera en el iPad. */
+/** La imagen no se puede abrir en este navegador (p. ej. HEIC fuera de Safari, o archivo dañado). */
+export class ImageFormatError extends Error {}
+
+function loadImg(file: Blob): Promise<HTMLImageElement> {
+  return new Promise((res, rej) => {
+    const url = URL.createObjectURL(file)
+    const img = new Image()
+    img.onload = () => (URL.revokeObjectURL(url), res(img))
+    img.onerror = () => (URL.revokeObjectURL(url), rej(new ImageFormatError('Formato de imagen no compatible')))
+    img.src = url
+  })
+}
+
+/** Reduce y comprime una imagen para que la app siga ligera en el iPad. Falla si no se puede mostrar. */
 export async function compressImage(file: Blob): Promise<Blob> {
-  if (file.type === 'image/svg+xml' || file.type === 'image/gif') return file
-  try {
-    const bmp = await createImageBitmap(file)
-    const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
-    const w = Math.round(bmp.width * scale)
-    const h = Math.round(bmp.height * scale)
-    const canvas = document.createElement('canvas')
-    canvas.width = w
-    canvas.height = h
-    const ctx = canvas.getContext('2d')!
-    ctx.fillStyle = '#ffffff'
-    ctx.fillRect(0, 0, w, h)
-    ctx.drawImage(bmp, 0, 0, w, h)
-    bmp.close?.()
-    const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', QUALITY))
-    // Si la "comprimida" pesa más (p. ej. un PNG pequeño de líneas), se queda la original
-    return out && out.size < file.size ? out : file
-  } catch {
+  if (file.type === 'image/svg+xml' || file.type === 'image/gif') {
+    await loadImg(file)
     return file
   }
+  const bmp = await createImageBitmap(file).catch(() => loadImg(file))
+  const scale = Math.min(1, MAX_SIDE / Math.max(bmp.width, bmp.height))
+  const w = Math.max(1, Math.round(bmp.width * scale))
+  const h = Math.max(1, Math.round(bmp.height * scale))
+  const canvas = document.createElement('canvas')
+  canvas.width = w
+  canvas.height = h
+  const ctx = canvas.getContext('2d')!
+  ctx.fillStyle = '#ffffff'
+  ctx.fillRect(0, 0, w, h)
+  ctx.drawImage(bmp, 0, 0, w, h)
+  if ('close' in bmp) bmp.close()
+  const out = await new Promise<Blob | null>((r) => canvas.toBlob(r, 'image/jpeg', QUALITY))
+  if (!out) return file
+  // HEIC/BMP se convierten siempre: así se ven también en otros dispositivos
+  const portable = /^image\/(png|jpeg|webp)$/.test(file.type)
+  // Si la "comprimida" pesa más (p. ej. un PNG pequeño de líneas), se queda la original
+  return portable && out.size >= file.size ? file : out
 }
 
 async function digest(blob: Blob): Promise<string> {
@@ -63,30 +78,29 @@ export const allImages = () => entries<string, Blob>(imgStore)
 
 const urlCache = new Map<string, string>()
 
-export function useImageUrl(key?: string): string | null {
-  const [url, setUrl] = useState<string | null>(key ? urlCache.get(key) ?? null : null)
+export type ImageState = { status: 'loading' | 'missing' } | { status: 'ready'; url: string }
+
+export function useImageUrl(key?: string): ImageState {
+  // Se guarda junto a su clave para no mostrar nunca la imagen de la pregunta anterior
+  const [res, setRes] = useState<{ key: string; state: ImageState } | null>(null)
   useEffect(() => {
+    if (!key || urlCache.has(key)) return
     let alive = true
-    if (!key) {
-      setUrl(null)
-      return
-    }
-    const cached = urlCache.get(key)
-    if (cached) {
-      setUrl(cached)
-      return
-    }
-    getImage(key).then((b) => {
-      if (!alive || !b) return
-      const u = URL.createObjectURL(b)
-      urlCache.set(key, u)
-      setUrl(u)
-    })
+    getImage(key)
+      .then((b) => {
+        if (b && !urlCache.has(key)) urlCache.set(key, URL.createObjectURL(b))
+        const url = urlCache.get(key)
+        if (alive) setRes({ key, state: url ? { status: 'ready', url } : { status: 'missing' } })
+      })
+      .catch(() => alive && setRes({ key, state: { status: 'missing' } }))
     return () => {
       alive = false
     }
   }, [key])
-  return url
+  if (!key) return { status: 'missing' }
+  const cached = urlCache.get(key)
+  if (cached) return { status: 'ready', url: cached }
+  return res?.key === key ? res.state : { status: 'loading' }
 }
 
 export function blobToDataUrl(b: Blob): Promise<string> {

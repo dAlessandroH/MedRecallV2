@@ -29,6 +29,9 @@ export interface Question {
   image?: string
   /** Clave de imagen que aparece al revelar la respuesta */
   explanationImage?: string
+  /** Archivo que pide el CSV y que todavía no se ha importado (se completa al agregar la imagen) */
+  imageName?: string
+  explanationImageName?: string
   /** Tarjeta tipo flashcard (pregunta/respuesta, sin opciones) */
   flash?: boolean
 }

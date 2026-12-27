@@ -2,12 +2,8 @@ import Papa from 'papaparse'
 import type { Question } from './types'
 import { hash, normalize, splitCategory } from './utils'
 
-export type ParsedQuestion = Omit<Question, 'deckId' | 'id' | 'createdAt'> & {
-  /** Nombre de archivo tal como viene en la columna "imagen" */
-  imageName?: string
-  /** Nombre de archivo de la columna "imagen_explicacion" */
-  explanationImageName?: string
-}
+/** imageName / explanationImageName: nombre de archivo tal como viene en el CSV */
+export type ParsedQuestion = Omit<Question, 'deckId' | 'id' | 'createdAt'>
 
 export interface ParsedCsv {
   questions: ParsedQuestion[]
@@ -18,6 +14,22 @@ const OPTION_KEYS = ['opcion_a', 'opcion_b', 'opcion_c', 'opcion_d', 'opcion_e',
 
 function cleanHeader(h: string) {
   return normalize(h.replace(/^﻿/, '')).replace(/[\s-]+/g, '_')
+}
+
+const IMG_WORDS = new Set(['imagen', 'imagenes', 'image', 'images', 'img', 'foto', 'figura'])
+const BACK_WORDS = new Set(['explicacion', 'explanation', 'respuesta', 'answer', 'reverso', 'back'])
+
+/** Reconoce la columna de imagen aunque se llame "image", "foto", "Imagen de la pregunta"… */
+function imageColumns(fields: string[]) {
+  let front: string | undefined = fields.find((f) => f === 'imagen')
+  let back: string | undefined = fields.find((f) => f === 'imagen_explicacion')
+  for (const f of fields) {
+    const words = f.split(/[^a-z0-9]+/)
+    if (!words.some((w) => IMG_WORDS.has(w))) continue
+    if (words.some((w) => BACK_WORDS.has(w))) back ??= f
+    else front ??= f
+  }
+  return { front, back }
 }
 
 /**
@@ -39,6 +51,7 @@ export function parseCsv(text: string): ParsedCsv {
   }
   const optKeys = OPTION_KEYS.filter((k) => fields.includes(k))
   const hasAnswer = fields.includes('respuesta')
+  const imgCols = imageColumns(fields)
   if (optKeys.length < 2 && !hasAnswer) {
     errors.push('Faltan columnas: usa "pregunta, respuesta" (flashcards) o "pregunta, opcion_a…opcion_d, respuesta" (opción múltiple).')
     return { questions: [], errors }
@@ -53,8 +66,8 @@ export function parseCsv(text: string): ParsedCsv {
     const raw = (row.respuesta ?? '').trim()
     const category = (row.categoria ?? '').trim() || 'General'
     const { topic, subtopic } = splitCategory(category)
-    const imageName = (row.imagen ?? '').trim() || undefined
-    const explanationImageName = (row.imagen_explicacion ?? '').trim() || undefined
+    const imageName = ((imgCols.front && row[imgCols.front]) || '').trim() || undefined
+    const explanationImageName = ((imgCols.back && row[imgCols.back]) || '').trim() || undefined
     // Flashcard: sin opciones, la "respuesta" es el reverso de la tarjeta
     if (options.length === 0) {
       if (!raw) {
@@ -112,7 +125,8 @@ export function questionId(deckId: string, text: string) {
   return `${deckId}_${hash(normalize(text))}`
 }
 
-export function toCsv(questions: Question[]): string {
+/** `fileFor` da el nombre de archivo de cada imagen; sin él se exporta solo el texto. */
+export function toCsv(questions: Question[], fileFor?: (key: string) => string | undefined): string {
   return Papa.unparse(
     questions.map((q) => ({
       pregunta: q.text,
@@ -123,6 +137,10 @@ export function toCsv(questions: Question[]): string {
       respuesta: q.flash ? q.explanation : String.fromCharCode(97 + q.answer),
       categoria: q.category,
       explicacion: q.flash ? '' : q.explanation,
+      ...(fileFor && {
+        imagen: (q.image && fileFor(q.image)) || q.imageName || '',
+        imagen_explicacion: (q.explanationImage && fileFor(q.explanationImage)) || q.explanationImageName || '',
+      }),
     })),
     { quotes: true },
   )
