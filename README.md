@@ -1,0 +1,61 @@
+# MedSimulator
+
+Plataforma personal de estudio para medicina: **repaso espaciado (FSRS)**, **modo Recall** (escribes tu respuesta antes de ver las opciones), **flashcards**, **simulacros** con tiempo, planificación por fecha de examen y estadísticas. Integra lo que hacía MedRecall.
+
+Todo funciona en el dispositivo: sin servidor, sin cuentas y sin internet una vez abierta (se puede instalar en el iPad: Safari → Compartir → *Agregar a inicio*).
+
+## Formatos de importación
+
+Todo entre comillas dobles. Se importa desde **Materias** (archivo, `.zip` o pegando el texto).
+
+**Opción múltiple**
+
+```
+"pregunta","opcion_a","opcion_b","opcion_c","opcion_d","respuesta","categoria","explicacion"
+```
+
+- `respuesta`: letra (`a`–`d`). También acepta número (`1`–`4`) o el texto exacto de la opción.
+- `categoria`: `Tema - Subtema` (p. ej. `Respiratoria - Espirometría`).
+
+**Flashcards**
+
+```
+"pregunta","respuesta"
+```
+
+(`categoria` es opcional.)
+
+**Imágenes (opcional)**: agrega las columnas `imagen` (se muestra con la pregunta) y/o `imagen_explicacion` (aparece al revelar la respuesta) con el nombre del archivo. Importa un `.zip` con el CSV y las imágenes:
+
+```
+fisio-respiratoria.zip
+├── preguntas.csv
+└── imagenes/
+    ├── espirometria.png
+    └── curva-disociacion.jpg
+```
+
+Las imágenes se reducen y comprimen al importar. Reimportar el mismo archivo actualiza las preguntas sin perder el progreso.
+
+Antes de importar, la app avisa de: temas con más de 12 preguntas, respuestas correctas notablemente más largas que las demás, preguntas cerradas ("¿qué opción…?") y repetidas.
+
+## Migración desde MedRecall
+
+Si MedRecall V2 se usó en el mismo navegador (mismo sitio `dalessandroh.github.io`), Inicio ofrece traer los mazos con su progreso. También se puede desde **Ajustes → Traer desde MedRecall** con un respaldo `.json` de MedRecall.
+
+## Uso local
+
+```bash
+npm install
+npm run dev
+```
+
+Abre http://localhost:5180
+
+## Publicar en GitHub Pages
+
+Cada `push` a `main` publica automáticamente (GitHub Actions) en `https://<usuario>.github.io/<repositorio>/`.
+
+## Respaldo
+
+**Ajustes → Descargar respaldo** genera un `.json` con preguntas, progreso, exámenes, simulacros **e imágenes**. Restáuralo en otro dispositivo para pasar tus datos.
