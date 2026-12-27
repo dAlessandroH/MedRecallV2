@@ -1,6 +1,6 @@
 import { ImagePlus, Trash2 } from 'lucide-react'
 import { useRef, useState } from 'react'
-import { saveImage } from '../lib/images'
+import { ImageFormatError, saveImage } from '../lib/images'
 import { useStore } from '../lib/store'
 import type { Question } from '../lib/types'
 import { cx, LETTERS } from '../lib/utils'
@@ -30,6 +30,9 @@ export function EditQuestion({ q, onClose }: { q: Question; onClose: () => void 
       explanation: explanation.trim(),
       image,
       explanationImage: explImage,
+      // Si ya hay imagen (o se quitó a propósito) deja de aparecer como faltante
+      imageName: image || q.image ? undefined : q.imageName,
+      explanationImageName: explImage || q.explanationImage ? undefined : q.explanationImageName,
     })
     onClose()
   }
@@ -87,6 +90,7 @@ export function EditQuestion({ q, onClose }: { q: Question; onClose: () => void 
 function ImageField({ label, value, onChange }: { label: string; value?: string; onChange: (k: string | undefined) => void }) {
   const ref = useRef<HTMLInputElement>(null)
   const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   return (
     <div>
       <div className="mb-1.5 text-sm font-medium">{label}</div>
@@ -101,6 +105,7 @@ function ImageField({ label, value, onChange }: { label: string; value?: string;
           </Button>
         )}
       </div>
+      {error && <p className="mt-1.5 text-sm text-rose-700">{error}</p>}
       <input
         ref={ref}
         type="file"
@@ -111,8 +116,11 @@ function ImageField({ label, value, onChange }: { label: string; value?: string;
           e.target.value = ''
           if (!f) return
           setBusy(true)
+          setError('')
           try {
             onChange(await saveImage(f))
+          } catch (err) {
+            setError(err instanceof ImageFormatError ? 'Este navegador no puede abrir ese formato. Conviértela a JPG o PNG.' : 'No se pudo guardar la imagen. Revisa si queda espacio en el dispositivo.')
           } finally {
             setBusy(false)
           }

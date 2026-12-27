@@ -1,27 +1,55 @@
-import { Check, Flag, PenLine, X } from 'lucide-react'
-import { useState } from 'react'
+import { Check, Flag, ImageOff, PenLine, X } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import type { Question } from '../lib/types'
 import { cx, LETTERS } from '../lib/utils'
 import { useStore } from '../lib/store'
 import { useImageUrl } from '../lib/images'
 import { Badge } from './ui'
 
-/** Imagen de una pregunta; al tocarla se ve en grande. */
-export function QImage({ k, className }: { k?: string; className?: string }) {
-  const url = useImageUrl(k)
+function ImageNotice({ text, className }: { text: string; className?: string }) {
+  return (
+    <div className={cx('flex items-center gap-2 rounded-2xl border border-dashed border-amber-300 bg-amber-50/60 px-4 py-3 text-sm text-amber-800', className)}>
+      <ImageOff size={16} className="shrink-0" /> <span className="min-w-0 break-words">{text}</span>
+    </div>
+  )
+}
+
+/** Imagen de una pregunta; al tocarla se ve en grande. `pending`: archivo que pide el CSV y aún no se importa. */
+export function QImage({ k, pending, className }: { k?: string; pending?: string; className?: string }) {
+  const img = useImageUrl(k)
   const [zoom, setZoom] = useState(false)
-  if (!k) return null
-  if (!url) return <div className={cx('h-40 animate-pulse rounded-2xl bg-slate-100', className)} />
+  const [broken, setBroken] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!zoom) return
+    // En captura: que Escape o Espacio cierren la imagen sin activar los atajos de estudio
+    const h = (e: KeyboardEvent) => {
+      if (e.metaKey || e.ctrlKey || e.altKey) return
+      e.stopPropagation()
+      e.preventDefault()
+      setZoom(false)
+    }
+    window.addEventListener('keydown', h, true)
+    return () => window.removeEventListener('keydown', h, true)
+  }, [zoom])
+
+  if (!k) return pending ? <ImageNotice text={`Falta la imagen «${pending}». Agrégala desde Materias.`} className={className} /> : null
+  if (img.status === 'missing' || broken === k)
+    return <ImageNotice text="Esta imagen no se puede mostrar en este dispositivo. Vuelve a agregarla con Editar en Materias." className={className} />
+  if (img.status !== 'ready') return <div className={cx('h-40 animate-pulse rounded-2xl bg-slate-100', className)} />
   return (
     <>
       <button type="button" onClick={() => setZoom(true)} className={cx('block w-full cursor-zoom-in', className)} title="Toca para ampliar">
-        <img src={url} alt="" className="mx-auto max-h-[45vh] rounded-2xl border border-line bg-white object-contain" />
+        <img src={img.url} alt="Imagen de la pregunta" onError={() => setBroken(k)} className="mx-auto max-h-[45vh] rounded-2xl border border-line bg-white object-contain" />
       </button>
-      {zoom && (
-        <div className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-slate-950/85 p-3" onClick={() => setZoom(false)}>
-          <img src={url} alt="" className="max-h-full max-w-full rounded-xl object-contain" />
-        </div>
-      )}
+      {zoom &&
+        createPortal(
+          <div role="dialog" aria-label="Imagen ampliada" className="fixed inset-0 z-50 flex cursor-zoom-out items-center justify-center bg-slate-950/85 p-3" onClick={() => setZoom(false)}>
+            <img src={img.url} alt="Imagen ampliada" className="max-h-full max-w-full rounded-xl bg-white object-contain" />
+          </div>,
+          document.body,
+        )}
     </>
   )
 }
@@ -89,7 +117,7 @@ export function QuestionView({
       </div>
 
       <h2 className="text-lg leading-relaxed font-medium whitespace-pre-line text-ink sm:text-xl">{q.text}</h2>
-      <QImage k={q.image} className="mt-4" />
+      <QImage k={q.image} pending={q.imageName} className="mt-4" />
 
       {!hideOptions && <TypedAnswer text={typed} />}
 
@@ -137,7 +165,7 @@ export function QuestionView({
         <div className="fade-in mt-5 rounded-2xl border border-brand-200 bg-brand-50/50 p-4">
           <div className="mb-1.5 text-sm font-semibold text-brand-700">Respuesta</div>
           <p className="text-[15px] leading-relaxed whitespace-pre-line text-ink">{q.explanation}</p>
-          <QImage k={q.explanationImage} className="mt-3" />
+          <QImage k={q.explanationImage} pending={q.explanationImageName} className="mt-3" />
         </div>
       )}
 
@@ -155,7 +183,7 @@ export function QuestionView({
             </span>
           </div>
           {q.explanation && <p className="text-sm leading-relaxed whitespace-pre-line text-ink-2">{q.explanation}</p>}
-          <QImage k={q.explanationImage} className="mt-3" />
+          <QImage k={q.explanationImage} pending={q.explanationImageName} className="mt-3" />
         </div>
       )}
     </div>
