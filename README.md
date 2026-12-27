@@ -25,7 +25,7 @@ Todo entre comillas dobles. Se importa desde **Materias** (archivo, `.zip` o peg
 
 (`categoria` es opcional.)
 
-**Imágenes (opcional)**: agrega las columnas `imagen` (se muestra con la pregunta) y/o `imagen_explicacion` (aparece al revelar la respuesta) con el nombre del archivo. Importa un `.zip` con el CSV y las imágenes:
+**Imágenes (opcional)**: agrega las columnas `imagen` (se muestra con la pregunta) y/o `imagen_explicacion` (aparece al revelar la respuesta) con el nombre del archivo. Importa un `.zip` o una carpeta con el CSV y las imágenes:
 
 ```
 fisio-respiratoria.zip
@@ -35,7 +35,13 @@ fisio-respiratoria.zip
     └── curva-disociacion.jpg
 ```
 
-Las imágenes se reducen y comprimen al importar. Reimportar el mismo archivo actualiza las preguntas sin perder el progreso.
+Las imágenes se reducen y comprimen al importar. Reimportar el mismo archivo actualiza las preguntas sin perder el progreso ni las imágenes que ya tenían.
+
+- El nombre no tiene que ser idéntico: se ignoran acentos, mayúsculas, espacios/guiones y la extensión.
+- También se reconocen columnas como `image`, `foto` o `Imagen de la pregunta`.
+- Si el CSV no menciona una imagen, al importar eliges a qué pregunta va (si el archivo se llama `3.png`, se propone la pregunta 3).
+- Si importaste solo el CSV, después puedes elegir solo las imágenes: se agregan a las preguntas que las esperaban.
+- **Exportar** una materia con imágenes genera un `.zip` que se puede volver a importar.
 
 Antes de importar, la app avisa de: temas con más de 12 preguntas, respuestas correctas notablemente más largas que las demás, preguntas cerradas ("¿qué opción…?") y repetidas.
 
