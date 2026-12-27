@@ -4,23 +4,26 @@ import { ImportPanel } from '../components/ImportPanel'
 import { EditQuestion } from '../components/EditQuestion'
 import { QImage } from '../components/QuestionView'
 import { Badge, Button, Card, Empty, fieldBase, inputCls, PageHeader, Progress, SectionTitle } from '../components/ui'
-import { toCsv } from '../lib/csv'
+import { exportDeck } from '../lib/importer'
 import { retrievability, STATE_LABEL, State } from '../lib/fsrs'
 import { accuracyMap, lastAnswerMap, LEECH_LAPSES } from '../lib/planner'
 import { isNew, useStore } from '../lib/store'
 import type { Question } from '../lib/types'
 import { cx, formatDate, formatInterval, LETTERS, normalize, pct } from '../lib/utils'
 
-function download(name: string, text: string, type = 'text/csv') {
-  const url = URL.createObjectURL(new Blob([text], { type: `${type};charset=utf-8` }))
+function downloadBlob(name: string, blob: Blob) {
+  const url = URL.createObjectURL(blob)
   const a = document.createElement('a')
   a.href = url
   a.download = name
   a.click()
-  URL.revokeObjectURL(url)
+  // Safari necesita que la dirección siga viva un momento después del clic
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
-type StateFilter = 'todas' | 'nuevas' | 'aprendiendo' | 'repaso' | 'falladas' | 'marcadas' | 'suspendidas' | 'atoradas' | 'imagen'
+const download = (name: string, text: string, type = 'text/csv') => downloadBlob(name, new Blob([text], { type: `${type};charset=utf-8` }))
+
+type StateFilter = 'todas' | 'nuevas' | 'aprendiendo' | 'repaso' | 'falladas' | 'marcadas' | 'suspendidas' | 'atoradas' | 'imagen' | 'sinimagen'
 
 export function Bank({ params }: { params?: URLSearchParams }) {
   const s = useStore()
@@ -94,7 +97,7 @@ export function Bank({ params }: { params?: URLSearchParams }) {
                     >
                       <Pencil size={14} />
                     </Button>
-                    <Button size="sm" variant="ghost" title="Exportar CSV" onClick={() => download(`${deck.name}.csv`, toCsv(qs))}>
+                    <Button size="sm" variant="ghost" title="Exportar (con sus imágenes, si tiene)" onClick={() => exportDeck(deck.name, qs).then((f) => downloadBlob(f.filename, f.blob))}>
                       <Download size={14} />
                     </Button>
                     <Button
@@ -158,6 +161,8 @@ function QuestionBrowser({ initialState }: { initialState: StateFilter }) {
             return !q.suspended && (c?.lapses ?? 0) >= LEECH_LAPSES
           case 'imagen':
             return !!(q.image || q.explanationImage)
+          case 'sinimagen':
+            return !!(q.imageName || q.explanationImageName)
         }
         return true
       })
@@ -197,6 +202,7 @@ function QuestionBrowser({ initialState }: { initialState: StateFilter }) {
             <option value="suspendidas">Suspendidas</option>
             <option value="atoradas">Atoradas (las olvidas mucho)</option>
             <option value="imagen">Con imagen</option>
+            <option value="sinimagen">Falta su imagen</option>
           </select>
         </div>
         <div className="mt-3 text-xs text-ink-3">{list.length} preguntas</div>
@@ -238,6 +244,7 @@ function QuestionRow({ q, open, onToggle, acc }: { q: Question; open: boolean; o
             {q.suspended && <Badge>Suspendida</Badge>}
             {q.flash && <Badge tone="violet">Flashcard</Badge>}
             {(q.image || q.explanationImage) && <Badge tone="sky">Imagen</Badge>}
+            {(q.imageName || q.explanationImageName) && <Badge tone="amber">Falta imagen</Badge>}
           </div>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-1">
@@ -252,7 +259,7 @@ function QuestionRow({ q, open, onToggle, acc }: { q: Question; open: boolean; o
       </button>
       {open && (
         <div className="border-t border-line bg-slate-50/50 px-4 py-4">
-          <QImage k={q.image} className="mb-3" />
+          <QImage k={q.image} pending={q.imageName} className="mb-3" />
           <ol className="space-y-1.5">
             {q.options.map((o, i) => (
               <li key={i} className={cx('flex gap-2 rounded-xl px-3 py-1.5 text-sm', i === q.answer ? 'bg-emerald-50 text-emerald-800' : 'text-ink-2')}>
@@ -261,7 +268,7 @@ function QuestionRow({ q, open, onToggle, acc }: { q: Question; open: boolean; o
             ))}
           </ol>
           {q.explanation && <p className="mt-3 text-sm leading-relaxed whitespace-pre-line text-ink-2">{q.flash && <b className="text-ink">Respuesta: </b>}{q.explanation}</p>}
-          <QImage k={q.explanationImage} className="mt-3" />
+          <QImage k={q.explanationImage} pending={q.explanationImageName} className="mt-3" />
           {c && !isNew(c) && (
             <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-5">
               <Info label="Próximo repaso" value={c.due <= now ? 'Pendiente' : `en ${formatInterval(c.due - now)}`} />
