@@ -20,6 +20,7 @@ import { Bank } from './pages/Bank'
 import { Stats } from './pages/Stats'
 import { SettingsPage } from './pages/Settings'
 import { PRIORITY_META } from './components/ui'
+import { PomodoroChip, PomodoroHost, PomodoroWidget } from './components/Pomodoro'
 
 const NAV: { path: string; label: string; icon: ReactNode }[] = [
   { path: '/', label: 'Inicio', icon: <LayoutDashboard size={18} /> },
@@ -76,6 +77,7 @@ export default function App() {
           {page}
         </main>
       </div>
+      <PomodoroHost />
     </div>
   )
 }
@@ -84,7 +86,7 @@ function Sidebar({ active }: { active: string }) {
   const exams = useStore((s) => s.exams)
   const next = upcomingExams(exams).slice(0, 3)
   return (
-    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col border-r border-line bg-white/70 px-4 py-6 backdrop-blur md:flex">
+    <aside className="sticky top-0 hidden h-screen w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-white/70 px-4 py-6 backdrop-blur md:flex">
       <a href="#/" className="mb-8 flex items-center gap-2.5 px-2">
         <img src="./favicon.svg" alt="" className="h-8 w-8" />
         <div>
@@ -107,8 +109,11 @@ function Sidebar({ active }: { active: string }) {
           </a>
         ))}
       </nav>
+      <div className="mt-auto pt-6">
+        <PomodoroWidget />
+      </div>
       {next.length > 0 && (
-        <div className="mt-auto">
+        <div className="mt-5">
           <div className="mb-2 px-2 text-[11px] font-semibold tracking-wide text-ink-3 uppercase">Próximos exámenes</div>
           <div className="space-y-1.5">
             {next.map((e) => {
@@ -130,20 +135,23 @@ function Sidebar({ active }: { active: string }) {
 
 function MobileNav({ active }: { active: string }) {
   return (
-    <div className="sticky top-0 z-20 flex gap-1 overflow-x-auto border-b border-line bg-white/90 px-3 py-2 backdrop-blur md:hidden">
-      {NAV.map((n) => (
-        <a
-          key={n.path}
-          href={`#${n.path}`}
-          className={cx(
-            'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium',
-            active === n.path ? 'bg-brand-50 text-brand-700' : 'text-ink-2',
-          )}
-        >
-          {n.icon}
-          {n.label}
-        </a>
-      ))}
+    <div className="sticky top-0 z-20 flex items-center gap-2 border-b border-line bg-white/90 px-3 py-2 backdrop-blur md:hidden">
+      <div className="flex min-w-0 flex-1 gap-1 overflow-x-auto">
+        {NAV.map((n) => (
+          <a
+            key={n.path}
+            href={`#${n.path}`}
+            className={cx(
+              'flex shrink-0 items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-medium',
+              active === n.path ? 'bg-brand-50 text-brand-700' : 'text-ink-2',
+            )}
+          >
+            {n.icon}
+            {n.label}
+          </a>
+        ))}
+      </div>
+      <PomodoroChip />
     </div>
   )
 }
