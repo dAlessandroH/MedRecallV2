@@ -1,10 +1,13 @@
 import { exportData } from './store'
 import type { PersistedData } from './types'
+import { exportPomodoro, type PomodoroBackup } from './pomodoro'
 import { blobToDataUrl, dataUrlToBlob, getImage, putImageRaw } from './images'
 
 export interface BackupFile extends PersistedData {
   /** Imágenes usadas por las preguntas (data URL), para no perderlas al cambiar de dispositivo */
   images?: Record<string, string>
+  /** Duraciones y pomodoros completados */
+  pomodoro?: PomodoroBackup
 }
 
 export async function buildBackup(): Promise<BackupFile> {
@@ -19,7 +22,7 @@ export async function buildBackup(): Promise<BackupFile> {
     const b = await getImage(k)
     if (b) images[k] = await blobToDataUrl(b)
   }
-  return { ...data, images }
+  return { ...data, images, pomodoro: exportPomodoro() }
 }
 
 export async function restoreImages(b: BackupFile): Promise<number> {
