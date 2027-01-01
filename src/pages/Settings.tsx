@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Button, Card, Field, inputCls, PageHeader, SectionTitle, Toggle } from '../components/ui'
 import { useStore } from '../lib/store'
 import { buildBackup, restoreImages, type BackupFile } from '../lib/backup'
+import { restorePomodoro } from '../lib/pomodoro'
 import { MedRecallSettings } from '../components/MedRecallMigration'
 import type { PersistedData } from '../lib/types'
 import { dayKey, formatDate } from '../lib/utils'
@@ -48,8 +49,10 @@ export function SettingsPage() {
       if (!data.questions || !Array.isArray(data.decks)) throw new Error('formato')
       if (!confirm(`¿Reemplazar todos tus datos actuales con el respaldo "${f.name}"?`)) return
       await restoreImages(data)
-      const { images: _img, ...rest } = data
+      const { images: _img, pomodoro, ...rest } = data
       s.replaceAll(rest as PersistedData)
+      // Los respaldos anteriores no lo traen: se conserva lo que haya en este dispositivo
+      if (pomodoro) restorePomodoro(pomodoro)
       alert('Respaldo restaurado.')
     } catch {
       alert('El archivo no es un respaldo válido de MedSimulator.')
@@ -156,12 +159,15 @@ export function SettingsPage() {
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-start gap-2 text-sm text-ink-2">
                 <ShieldAlert size={18} className="mt-0.5 shrink-0 text-rose-500" />
-                Borra materias, progreso, exámenes y simulacros de este navegador.
+                Borra materias, progreso, exámenes, simulacros y pomodoros de este navegador.
               </div>
               <Button
                 variant="danger"
                 onClick={() => {
-                  if (confirm('¿Borrar TODOS los datos? Descarga un respaldo antes si lo necesitas.') && confirm('Esta acción no se puede deshacer. ¿Continuar?')) s.resetAll()
+                  if (confirm('¿Borrar TODOS los datos? Descarga un respaldo antes si lo necesitas.') && confirm('Esta acción no se puede deshacer. ¿Continuar?')) {
+                    s.resetAll()
+                    restorePomodoro()
+                  }
                 }}
               >
                 Borrar todo
