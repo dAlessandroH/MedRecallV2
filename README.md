@@ -45,6 +45,12 @@ Las imágenes se reducen y comprimen al importar. Reimportar el mismo archivo ac
 
 Antes de importar, la app avisa de: temas con más de 12 preguntas, respuestas correctas notablemente más largas que las demás, preguntas cerradas ("¿qué opción…?") y repetidas.
 
+## Pomodoro
+
+El temporizador está siempre a la vista (barra lateral en computadora y iPad, arriba a la derecha en pantallas pequeñas) y sigue corriendo al cambiar de sección o recargar la página. Al tocarlo se abren los controles, las duraciones (25/5, 50/10, 90/20 o a tu gusto), el sonido y las notificaciones. Cuenta los pomodoros completados por día.
+
+Con el iPad bloqueado o la app cerrada no puede sonar; al volver, el pomodoro terminado queda contado y la app te lo dice.
+
 ## Migración desde MedRecall
 
 Si MedRecall V2 se usó en el mismo navegador (mismo sitio `dalessandroh.github.io`), Inicio ofrece traer los mazos con su progreso. También se puede desde **Ajustes → Traer desde MedRecall** con un respaldo `.json` de MedRecall.
@@ -64,4 +70,4 @@ Cada `push` a `main` publica automáticamente (GitHub Actions) en `https://<usua
 
 ## Respaldo
 
-**Ajustes → Descargar respaldo** genera un `.json` con preguntas, progreso, exámenes, simulacros **e imágenes**. Restáuralo en otro dispositivo para pasar tus datos.
+**Ajustes → Descargar respaldo** genera un `.json` con preguntas, progreso, exámenes, simulacros, pomodoros **e imágenes**. Restáuralo en otro dispositivo para pasar tus datos.
